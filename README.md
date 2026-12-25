@@ -26,7 +26,7 @@ It is one Python file. No account, no dependency, nothing sent anywhere.
 You need Python 3.9 or newer. On a Mac, macOS offers to install it the first time you type `python3`.
 
 ```sh
-curl -fLO https://github.com/PSEUDO/rembobine/releases/latest/download/rembobine.py
+curl -fLO https://github.com/JordanBabadoudou/rembobine/releases/latest/download/rembobine.py
 python3 rembobine.py
 ```
 
