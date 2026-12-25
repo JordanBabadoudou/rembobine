@@ -28,6 +28,7 @@ def cmd_surveiller(db, a):
                     dit(f"Erreur : {x}")
                     time.sleep(5)
             journal, ids = quel_journal(), choisis()
+            debut = time.time()             # la réparation a pu être longue : on reprend quand même tout de suite
         time.sleep(repos(debut))
 
 

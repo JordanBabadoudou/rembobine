@@ -79,7 +79,7 @@ RAFALE = 10             # changements à moins de 10 s d'écart : même ligne d'
 PAUSE_LIBRE = 300       # sauf si on continue de modifier les mêmes fichiers (5 min)
 RESERVE = 500_000_000   # espace disque à toujours laisser libre
 PORT = 8765
-VERSION = 25
+VERSION = 26
 APPLI = 19                      # change seulement quand l'application Mac doit être refaite
 DEPOT_PUBLIC = ""               # « compte/projet » sur GitHub ; vide : pas de recherche de mise à jour
 DE_COTE = 30 * 86400      # après un journal abîmé, les copies qu'il ne connaît plus sont gardées ce temps-là
@@ -286,7 +286,7 @@ def reparer_journal():
             os.utime(DEPOT / n)             # compte les 30 jours à partir d'aujourd'hui
             deplacer(DEPOT / n, DEPOT / f"{n}.abime-{t}")
     if bon:
-        os.replace(neuf, DEPOT / "journal.db")
+        deplacer(neuf, DEPOT / "journal.db")
         dit("⚠ Le journal était abîmé ou effacé. Rembobine repart de sa sauvegarde : la dernière heure peut manquer.")
     else:
         dit("⚠ Le journal était abîmé ou effacé, et il n'y avait pas de sauvegarde utilisable. Rembobine repart à neuf.")
@@ -1423,6 +1423,7 @@ def cmd_surveiller(db, a):
                     dit(f"Erreur : {x}")
                     time.sleep(5)
             journal, ids = quel_journal(), choisis()
+            debut = time.time()             # la réparation a pu être longue : on reprend quand même tout de suite
         time.sleep(repos(debut))
 
 

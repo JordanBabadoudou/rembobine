@@ -146,7 +146,7 @@ def reparer_journal():
             os.utime(DEPOT / n)             # compte les 30 jours à partir d'aujourd'hui
             deplacer(DEPOT / n, DEPOT / f"{n}.abime-{t}")
     if bon:
-        os.replace(neuf, DEPOT / "journal.db")
+        deplacer(neuf, DEPOT / "journal.db")
         dit("⚠ Le journal était abîmé ou effacé. Rembobine repart de sa sauvegarde : la dernière heure peut manquer.")
     else:
         dit("⚠ Le journal était abîmé ou effacé, et il n'y avait pas de sauvegarde utilisable. Rembobine repart à neuf.")

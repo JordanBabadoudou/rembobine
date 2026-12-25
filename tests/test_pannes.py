@@ -434,6 +434,27 @@ print("ouvert", s.server_address[1] == s.server_port > 0)
 s.server_close()""")
         self.assertIn("ouvert True", r.stdout, r.stderr)
 
+    def test_reprise_rapide_apres_une_reparation_lente(self):
+        """Une réparation de 3 s ne doit pas être suivie d'une longue pause sans surveillance."""
+        r = self.lancer(code=f"""import rembobine as R, argparse, sqlite3, threading, time
+vrai, tours, repare = R.un_tour, [], []
+def un_tour(*a):
+    tours.append(time.time())
+    if len(tours) == 1:
+        raise sqlite3.DatabaseError("database disk image is malformed")
+    return vrai(*a)
+def reparer():
+    time.sleep(3)
+    repare.append(time.time())
+R.un_tour, R.reparer = un_tour, reparer
+a = argparse.Namespace(dossiers=[{str(self.dossier)!r}], fond=False)
+threading.Thread(target=lambda: R.cmd_surveiller(R.ouvrir(), a), daemon=True).start()
+fin = time.time() + 12
+while len(tours) < 2 and time.time() < fin:
+    time.sleep(.1)
+print("reprise", len(tours) > 1 and tours[1] - repare[0] < 6)""")
+        self.assertIn("reprise True", r.stdout, r.stderr)
+
     def test_page_fermee_avant_la_reponse(self):
         """La page se ferme pendant la réponse : pas d'erreur dans le journal de l'application."""
         r = self.lancer(code=f"""import rembobine as R
