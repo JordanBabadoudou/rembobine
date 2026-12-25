@@ -152,6 +152,15 @@ def reparer_journal():
         dit("⚠ Le journal était abîmé ou effacé, et il n'y avait pas de sauvegarde utilisable. Rembobine repart à neuf.")
 
 
+def ouvrir_suivi():
+    """Ouvre le journal et dit lequel. S'il est remplacé pendant ce temps, on recommence : sinon on écrirait dans l'ancien, pour rien."""
+    while True:
+        avant, db = quel_journal(), ouvrir()
+        if avant == quel_journal():
+            return db, avant
+        db.close()
+
+
 def rouvrir(db):
     """Après une erreur de journal abîmé : répare, et rend une connexion neuve."""
     try:

@@ -45,13 +45,14 @@ def veiller(arret):
             try:
                 with VERROU:
                     if abime:
-                        db = rouvrir(db)
+                        rouvrir(db).close()
+                        db, journal = ouvrir_suivi()
                         prevenir(tr("Le journal de Rembobine était abîmé. Il est réparé, et la surveillance continue."))
                     else:                   # premier tour, ou remplacé ou effacé par un autre programme
                         if db:
                             db.close()
-                        db = ouvrir()
-                journal, abime, vus = quel_journal(), False, set()
+                        db, journal = ouvrir_suivi()
+                abime, vus = False, set()
             except Exception as e:
                 STATUT["entretien"], abime = str(e), abime or est_abime(e)
                 arret.wait(1 if abime else 5)

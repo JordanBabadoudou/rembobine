@@ -455,6 +455,23 @@ while len(tours) < 2 and time.time() < fin:
 print("reprise", len(tours) > 1 and tours[1] - repare[0] < 6)""")
         self.assertIn("reprise True", r.stdout, r.stderr)
 
+    @unittest.skipIf(os.name == "nt", "Windows refuse de remplacer un fichier ouvert")
+    def test_journal_remplace_juste_apres_l_ouverture(self):
+        """Un autre programme répare le journal entre l'ouverture et le premier tour : il ne faut pas écrire dans l'ancien."""
+        (self.dossier / "a.txt").write_text("a", encoding="utf-8")
+        self.observer("a.txt")
+        (self.dossier / "b.txt").write_text("b", encoding="utf-8")
+        r = self.lancer(code=f"""import rembobine as R, argparse, os, shutil, threading, time
+a = argparse.Namespace(dossiers=[{str(self.dossier)!r}], fond=False)
+def tourner():
+    db = R.ouvrir()
+    shutil.copyfile(R.DEPOT / "journal.db", R.DEPOT / "neuf")
+    os.replace(R.DEPOT / "neuf", R.DEPOT / "journal.db")
+    R.cmd_surveiller(db, a)
+threading.Thread(target=tourner, daemon=True).start()
+time.sleep(5)""")
+        self.assertIn("b.txt", self.etat(), r.stdout + r.stderr)
+
     def test_page_fermee_avant_la_reponse(self):
         """La page se ferme pendant la réponse : pas d'erreur dans le journal de l'application."""
         r = self.lancer(code=f"""import rembobine as R

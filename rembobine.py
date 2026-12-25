@@ -292,6 +292,15 @@ def reparer_journal():
         dit("⚠ Le journal était abîmé ou effacé, et il n'y avait pas de sauvegarde utilisable. Rembobine repart à neuf.")
 
 
+def ouvrir_suivi():
+    """Ouvre le journal et dit lequel. S'il est remplacé pendant ce temps, on recommence : sinon on écrirait dans l'ancien, pour rien."""
+    while True:
+        avant, db = quel_journal(), ouvrir()
+        if avant == quel_journal():
+            return db, avant
+        db.close()
+
+
 def rouvrir(db):
     """Après une erreur de journal abîmé : répare, et rend une connexion neuve."""
     try:
@@ -1403,13 +1412,16 @@ def cmd_surveiller(db, a):
     threading.Thread(target=veiller_double, args=(threading.Event(),), daemon=True).start()
     if not a.fond and not db.execute("SELECT 1 FROM dossiers").fetchone():
         raise Erreur("Aucun dossier choisi. Exemple : surveiller Documents")
-    absents, signales, vus, journal, ids = set(), {}, set(), quel_journal(), choisis()
+    absents, signales, vus = set(), {}, set()
+    db.close()
+    db, journal = ouvrir_suivi()            # le double a pu réparer le journal depuis l'ouverture
+    ids = choisis()
     for i in range(sys.maxsize):
         debut = time.time()
         if quel_journal() != journal:       # remplacé ou effacé par un autre programme
             db.close()
-            db = ouvrir()
-            journal, ids = quel_journal(), choisis()
+            db, journal = ouvrir_suivi()
+            ids = choisis()
         try:
             un_tour(db, i, ids, absents, signales, vus)
         except sqlite3.DatabaseError as e:
@@ -1417,12 +1429,13 @@ def cmd_surveiller(db, a):
                 raise
             while True:
                 try:
-                    db = rouvrir(db)
+                    rouvrir(db).close()
+                    db, journal = ouvrir_suivi()
                     break
                 except Erreur as x:         # un autre programme le retient : la surveillance ne doit pas s'arrêter pour ça
                     dit(f"Erreur : {x}")
                     time.sleep(5)
-            journal, ids = quel_journal(), choisis()
+            ids = choisis()
             debut = time.time()             # la réparation a pu être longue : on reprend quand même tout de suite
         time.sleep(repos(debut))
 
@@ -4858,13 +4871,14 @@ def veiller(arret):
             try:
                 with VERROU:
                     if abime:
-                        db = rouvrir(db)
+                        rouvrir(db).close()
+                        db, journal = ouvrir_suivi()
                         prevenir(tr("Le journal de Rembobine était abîmé. Il est réparé, et la surveillance continue."))
                     else:                   # premier tour, ou remplacé ou effacé par un autre programme
                         if db:
                             db.close()
-                        db = ouvrir()
-                journal, abime, vus = quel_journal(), False, set()
+                        db, journal = ouvrir_suivi()
+                abime, vus = False, set()
             except Exception as e:
                 STATUT["entretien"], abime = str(e), abime or est_abime(e)
                 arret.wait(1 if abime else 5)

@@ -8,13 +8,16 @@ def cmd_surveiller(db, a):
     threading.Thread(target=veiller_double, args=(threading.Event(),), daemon=True).start()
     if not a.fond and not db.execute("SELECT 1 FROM dossiers").fetchone():
         raise Erreur("Aucun dossier choisi. Exemple : surveiller Documents")
-    absents, signales, vus, journal, ids = set(), {}, set(), quel_journal(), choisis()
+    absents, signales, vus = set(), {}, set()
+    db.close()
+    db, journal = ouvrir_suivi()            # le double a pu réparer le journal depuis l'ouverture
+    ids = choisis()
     for i in range(sys.maxsize):
         debut = time.time()
         if quel_journal() != journal:       # remplacé ou effacé par un autre programme
             db.close()
-            db = ouvrir()
-            journal, ids = quel_journal(), choisis()
+            db, journal = ouvrir_suivi()
+            ids = choisis()
         try:
             un_tour(db, i, ids, absents, signales, vus)
         except sqlite3.DatabaseError as e:
@@ -22,12 +25,13 @@ def cmd_surveiller(db, a):
                 raise
             while True:
                 try:
-                    db = rouvrir(db)
+                    rouvrir(db).close()
+                    db, journal = ouvrir_suivi()
                     break
                 except Erreur as x:         # un autre programme le retient : la surveillance ne doit pas s'arrêter pour ça
                     dit(f"Erreur : {x}")
                     time.sleep(5)
-            journal, ids = quel_journal(), choisis()
+            ids = choisis()
             debut = time.time()             # la réparation a pu être longue : on reprend quand même tout de suite
         time.sleep(repos(debut))
 
