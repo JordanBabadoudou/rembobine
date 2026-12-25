@@ -58,7 +58,7 @@ Please read this before relying on it.
 - **It only knows what it saw.** A file deleted before Rembobine was watching can't be recovered. Two very quick saves in a row may show up as one.
 - PDF, photos and videos are kept and restored, but their contents aren't compared.
 - Formatting-only changes in Word or Excel (a colour, a font) aren't described.
-- **Windows is untested.** Linux runs the automated tests, and one Mac runs the real thing.
+- **Windows hasn't seen real use yet.** The automated tests pass on Linux, macOS and Windows, but only one Mac runs the real thing.
 - An AI you haven't connected is seen as an ordinary change, without its name.
 
 ## Your data

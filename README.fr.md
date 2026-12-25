@@ -58,7 +58,7 @@ Claude Code et Codex peuvent être arrêtés *avant* de toucher à un dossier pr
 - **Il connaît seulement ce qu'il a vu.** Un fichier supprimé avant qu'il surveille est perdu. Deux enregistrements très rapprochés peuvent n'en faire qu'un.
 - Les PDF, photos et vidéos sont gardés et ramenés, mais leur contenu n'est pas comparé.
 - Un changement de mise en forme seule dans Word ou Excel (une couleur, une police) n'est pas décrit.
-- **Windows n'a pas été testé.** Les tests automatiques tournent sur Linux, et l'usage réel se fait sur un seul Mac.
+- **Windows n'a pas encore servi pour de vrai.** Les tests automatiques passent sur Linux, macOS et Windows, mais l'usage réel se fait sur un seul Mac.
 - Une IA que tu n'as pas branchée est vue comme un changement ordinaire, sans son nom.
 
 ## Tes données
