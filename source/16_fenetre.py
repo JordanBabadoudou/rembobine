@@ -34,23 +34,27 @@ ESPACE = {}
 
 
 def veiller(arret):
-    db = ouvrir()
-    vus, bilan_fait, journal, abime = set(), 0, quel_journal(), False
+    db = None                               # ouvert dans la boucle : un échec au démarrage ne doit pas arrêter la surveillance
+    vus, bilan_fait, journal, abime = set(), 0, None, False
     while not arret.is_set():
         debut = time.time()
-        if abime or quel_journal() != journal:
+        if abime and db:                    # tout de suite : une autre partie du programme attend peut-être pour le réparer
+            db.close()
+            db = None
+        if db is None or abime or quel_journal() != journal:
             try:
                 with VERROU:
                     if abime:
                         db = rouvrir(db)
                         prevenir(tr("Le journal de Rembobine était abîmé. Il est réparé, et la surveillance continue."))
-                    else:                   # remplacé ou effacé par un autre programme
-                        db.close()
+                    else:                   # premier tour, ou remplacé ou effacé par un autre programme
+                        if db:
+                            db.close()
                         db = ouvrir()
                 journal, abime, vus = quel_journal(), False, set()
             except Exception as e:
-                STATUT["entretien"] = str(e)
-                arret.wait(5)
+                STATUT["entretien"], abime = str(e), abime or est_abime(e)
+                arret.wait(1 if abime else 5)
                 continue
         try:
             pauses, dossiers = en_pause(db), db.execute("SELECT * FROM dossiers").fetchall()

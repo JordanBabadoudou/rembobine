@@ -257,6 +257,19 @@ def reprendre_dossiers(db):
     f.unlink(missing_ok=True)
 
 
+def deplacer(a, b):
+    """Windows refuse de déplacer un fichier ouvert : on laisse aux autres le temps de le fermer."""
+    for reste in range(50, -1, -1):
+        try:
+            return os.replace(a, b)
+        except PermissionError:
+            if os.name != "nt":
+                raise
+            if not reste:
+                raise Erreur("Le journal est abîmé, mais un autre programme l'utilise encore. Ferme les autres fenêtres de Rembobine et réessaie.")
+            time.sleep(.1)
+
+
 def reparer_journal():
     """Journal abîmé ou disparu : on le met de côté et on repart de la sauvegarde de la dernière heure."""
     t = time.strftime("%Y%m%d-%H%M%S")
@@ -270,7 +283,7 @@ def reparer_journal():
     for n in ("journal.db-journal", "journal.db-wal", "journal.db-shm", "journal.db", *(() if bon else ("journal.sauve",))):
         if (DEPOT / n).exists():
             os.utime(DEPOT / n)             # compte les 30 jours à partir d'aujourd'hui
-            os.replace(DEPOT / n, DEPOT / f"{n}.abime-{t}")
+            deplacer(DEPOT / n, DEPOT / f"{n}.abime-{t}")
     if bon:
         os.replace(neuf, DEPOT / "journal.db")
         dit("⚠ Le journal était abîmé ou effacé. Rembobine repart de sa sauvegarde : la dernière heure peut manquer.")
@@ -281,7 +294,8 @@ def reparer_journal():
 def rouvrir(db):
     """Après une erreur de journal abîmé : répare, et rend une connexion neuve."""
     try:
-        db.close()
+        if db:
+            db.close()
     except sqlite3.Error:
         pass
     reparer()
@@ -311,12 +325,24 @@ def ouvrir():
     if not (DEPOT / "journal.db").exists() and any((DEPOT / "objets").glob("*/*")):
         reparer()                           # effacé par erreur : sans ça, le ménage viderait les copies
     try:
-        db = ouvrir_journal()
+        return preparer(ouvrir_journal())
     except sqlite3.DatabaseError as e:
         if not est_abime(e):
             raise
-        reparer()
-        db = ouvrir_journal()
+    reparer()
+    return preparer(ouvrir_journal())
+
+
+def preparer(db):
+    """Met à niveau un journal qu'on vient d'ouvrir. En cas d'échec, il est refermé : ouvert, Windows ne pourrait pas le remplacer."""
+    try:
+        return mettre_a_niveau(db)
+    except BaseException:
+        db.close()
+        raise
+
+
+def mettre_a_niveau(db):
     db.execute("PRAGMA secure_delete=ON")
     for table, col in (("dossiers", "dev"), ("changements", "deplace")):
         if col not in {c[1] for c in db.execute(f"PRAGMA table_info({table})")}:
@@ -361,6 +387,7 @@ TEXTES = {
     "Copies retrouvées": "Recovered copies",
     "mène hors du dossier choisi": "leads outside the chosen folder",
     "Une autre réparation du journal est en cours. Réessaie dans un instant.": "The journal is already being repaired. Try again in a moment.",
+    "Le journal est abîmé, mais un autre programme l'utilise encore. Ferme les autres fenêtres de Rembobine et réessaie.": "The journal is damaged, but another program is still using it. Close the other Rembobine windows and try again.",
     "⚠ Le journal était abîmé ou effacé, et il n'y avait pas de sauvegarde utilisable. Rembobine repart à neuf.": "⚠ The journal was damaged or deleted, and there was no usable backup. Rembobine starts afresh.",
     "⚠ {n} fichiers n'ont pas de copie à jour. Si l'IA les change, leur contenu actuel sera perdu :": "⚠ {n} files have no up-to-date copy. If the AI changes them, their current content will be lost:",
     "Lancer quand même ? (o/n)": "Run anyway? (y/n)",
@@ -1387,7 +1414,13 @@ def cmd_surveiller(db, a):
         except sqlite3.DatabaseError as e:
             if not est_abime(e):
                 raise
-            db = rouvrir(db)
+            while True:
+                try:
+                    db = rouvrir(db)
+                    break
+                except Erreur as x:         # un autre programme le retient : la surveillance ne doit pas s'arrêter pour ça
+                    dit(f"Erreur : {x}")
+                    time.sleep(5)
             journal, ids = quel_journal(), choisis()
         time.sleep(repos(debut))
 
@@ -3789,6 +3822,7 @@ def faire_outil(db, nom, a):
 def cmd_mcp(db, a):
     global dit
     dit = lambda *x: print(tr(" ".join(map(str, x))), file=sys.stderr, flush=True)     # stdout est réservé au protocole
+    db.close()
     vivant = {"tache": None, "t": 0}
     ici = {"mod": sys.modules[__name__], "date": Path(__file__).stat().st_mtime_ns}
 
@@ -3806,7 +3840,14 @@ def cmd_mcp(db, a):
                 ici["date"] = t
         except Exception as e:                  # fichier en cours d'écriture : on reste sur l'ancien et on réessaie
             dit(f"Rembobine : {e}")
-        ici["mod"].choisir_langue(db)
+        try:
+            b = ouvrir()                        # rouvert à chaque fois : gardé ouvert, il empêcherait Windows de le réparer
+            try:
+                ici["mod"].choisir_langue(b)
+            finally:
+                b.close()
+        except (sqlite3.Error, Erreur, OSError) as e:
+            dit(f"Rembobine : {e}")
         return ici["mod"]
 
     def battre():                               # garde la session ouverte tant que l'IA travaille
@@ -4804,23 +4845,27 @@ ESPACE = {}
 
 
 def veiller(arret):
-    db = ouvrir()
-    vus, bilan_fait, journal, abime = set(), 0, quel_journal(), False
+    db = None                               # ouvert dans la boucle : un échec au démarrage ne doit pas arrêter la surveillance
+    vus, bilan_fait, journal, abime = set(), 0, None, False
     while not arret.is_set():
         debut = time.time()
-        if abime or quel_journal() != journal:
+        if abime and db:                    # tout de suite : une autre partie du programme attend peut-être pour le réparer
+            db.close()
+            db = None
+        if db is None or abime or quel_journal() != journal:
             try:
                 with VERROU:
                     if abime:
                         db = rouvrir(db)
                         prevenir(tr("Le journal de Rembobine était abîmé. Il est réparé, et la surveillance continue."))
-                    else:                   # remplacé ou effacé par un autre programme
-                        db.close()
+                    else:                   # premier tour, ou remplacé ou effacé par un autre programme
+                        if db:
+                            db.close()
                         db = ouvrir()
                 journal, abime, vus = quel_journal(), False, set()
             except Exception as e:
-                STATUT["entretien"] = str(e)
-                arret.wait(5)
+                STATUT["entretien"], abime = str(e), abime or est_abime(e)
+                arret.wait(1 if abime else 5)
                 continue
         try:
             pauses, dossiers = en_pause(db), db.execute("SELECT * FROM dossiers").fetchall()
@@ -6019,6 +6064,7 @@ ETAT_FENETRE = {}
 
 
 def cmd_fenetre(db, a):
+    db.close()                              # chaque partie ouvre le sien
     ecran = os.name == "nt" or sys.platform == "darwin" or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
     ThreadingHTTPServer.allow_reuse_address = os.name != "nt"
     try:
@@ -6118,16 +6164,20 @@ def main(argv=None):
     p.add_argument("--oui", action="store_true")
     a = ap.parse_args(argv or ["fenetre"])
     for essai in (1, 2):
+        db = None
         try:
             if double_clic and (DEPOT / "journal.db").exists():
                 ouvrir().close()                # choisit la langue
                 if relayer():
                     return 0
-            return globals()["cmd_" + a.cmd](ouvrir(), a) or 0
+            db = ouvrir()
+            return globals()["cmd_" + a.cmd](db, a) or 0
         except sqlite3.DatabaseError as e:
             if not est_abime(e):
                 raise
             try:
+                if db:
+                    db.close()              # Windows ne remplace pas un fichier ouvert
                 reparer()
             except Erreur as x:
                 dit(f"Erreur : {x}")

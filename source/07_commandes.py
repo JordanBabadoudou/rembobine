@@ -20,7 +20,13 @@ def cmd_surveiller(db, a):
         except sqlite3.DatabaseError as e:
             if not est_abime(e):
                 raise
-            db = rouvrir(db)
+            while True:
+                try:
+                    db = rouvrir(db)
+                    break
+                except Erreur as x:         # un autre programme le retient : la surveillance ne doit pas s'arrêter pour ça
+                    dit(f"Erreur : {x}")
+                    time.sleep(5)
             journal, ids = quel_journal(), choisis()
         time.sleep(repos(debut))
 

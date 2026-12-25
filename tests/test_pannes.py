@@ -402,6 +402,28 @@ crochet({"hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"
             p.kill()
             p.wait()
 
+    def test_journal_abime_au_demarrage_de_la_fenetre(self):
+        """L'ouverture du journal échoue au tout premier essai : la surveillance recommence au lieu de s'arrêter."""
+        (self.dossier / "a.txt").write_text("a", encoding="utf-8")
+        self.observer("a.txt")
+        (self.dossier / "b.txt").write_text("b", encoding="utf-8")
+        r = self.lancer(code="""import rembobine as R, sqlite3, threading, time
+vrai, essais = R.ouvrir, []
+def ouvrir():
+    essais.append(1)
+    if len(essais) == 1:
+        raise sqlite3.DatabaseError("file is not a database")
+    return vrai()
+R.ouvrir, arret = ouvrir, threading.Event()
+t = threading.Thread(target=R.veiller, args=(arret,), daemon=True)
+t.start()
+time.sleep(5)
+print("vivante", t.is_alive())
+arret.set()
+t.join(10)""")
+        self.assertIn("vivante True", r.stdout, r.stderr)
+        self.assertIn("b.txt", self.etat())
+
     def test_page_fermee_avant_la_reponse(self):
         """La page se ferme pendant la réponse : pas d'erreur dans le journal de l'application."""
         r = self.lancer(code=f"""import rembobine as R

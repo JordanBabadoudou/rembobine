@@ -524,6 +524,7 @@ ETAT_FENETRE = {}
 
 
 def cmd_fenetre(db, a):
+    db.close()                              # chaque partie ouvre le sien
     ecran = os.name == "nt" or sys.platform == "darwin" or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
     ThreadingHTTPServer.allow_reuse_address = os.name != "nt"
     try:
@@ -623,16 +624,20 @@ def main(argv=None):
     p.add_argument("--oui", action="store_true")
     a = ap.parse_args(argv or ["fenetre"])
     for essai in (1, 2):
+        db = None
         try:
             if double_clic and (DEPOT / "journal.db").exists():
                 ouvrir().close()                # choisit la langue
                 if relayer():
                     return 0
-            return globals()["cmd_" + a.cmd](ouvrir(), a) or 0
+            db = ouvrir()
+            return globals()["cmd_" + a.cmd](db, a) or 0
         except sqlite3.DatabaseError as e:
             if not est_abime(e):
                 raise
             try:
+                if db:
+                    db.close()              # Windows ne remplace pas un fichier ouvert
                 reparer()
             except Erreur as x:
                 dit(f"Erreur : {x}")
