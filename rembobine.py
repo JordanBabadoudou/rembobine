@@ -51,6 +51,7 @@ import secrets
 import shlex
 import shutil
 import signal
+import socketserver
 import sqlite3
 import stat
 import subprocess
@@ -78,7 +79,7 @@ RAFALE = 10             # changements à moins de 10 s d'écart : même ligne d'
 PAUSE_LIBRE = 300       # sauf si on continue de modifier les mêmes fichiers (5 min)
 RESERVE = 500_000_000   # espace disque à toujours laisser libre
 PORT = 8765
-VERSION = 24
+VERSION = 25
 APPLI = 19                      # change seulement quand l'application Mac doit être refaite
 DEPOT_PUBLIC = ""               # « compte/projet » sur GitHub ; vide : pas de recherche de mise à jour
 DE_COTE = 30 * 86400      # après un journal abîmé, les copies qu'il ne connaît plus sont gardées ce temps-là
@@ -6063,14 +6064,21 @@ $('jours').onchange=async()=>{const s=$('jours'),j=+s.value,a=etat.jours;if(j&&(
 ETAT_FENETRE = {}
 
 
+class Serveur(ThreadingHTTPServer):
+    def server_bind(self):
+        """Comme l'original, sans chercher le nom réseau de 127.0.0.1 : sur certains réseaux, ça bloque l'ouverture très longtemps."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def cmd_fenetre(db, a):
     db.close()                              # chaque partie ouvre le sien
     ecran = os.name == "nt" or sys.platform == "darwin" or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
-    ThreadingHTTPServer.allow_reuse_address = os.name != "nt"
+    Serveur.allow_reuse_address = os.name != "nt"
     try:
-        serveur = ThreadingHTTPServer(("127.0.0.1", a.port), Page)
+        serveur = Serveur(("127.0.0.1", a.port), Page)
     except OSError:
-        serveur = ThreadingHTTPServer(("127.0.0.1", 0), Page)
+        serveur = Serveur(("127.0.0.1", 0), Page)
     port = serveur.server_address[1]
     arret = threading.Event()
     if (DEPOT / "rembobine.py").exists():

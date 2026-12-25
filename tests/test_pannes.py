@@ -424,6 +424,16 @@ t.join(10)""")
         self.assertIn("vivante True", r.stdout, r.stderr)
         self.assertIn("b.txt", self.etat())
 
+    def test_ouverture_sans_chercher_le_nom_reseau(self):
+        """Cette recherche peut bloquer longtemps : la fenêtre ne doit jamais la faire."""
+        r = self.lancer(code="""import rembobine as R, socket
+def getfqdn(*a): raise SystemExit("recherche du nom")
+socket.getfqdn = getfqdn
+s = R.Serveur(("127.0.0.1", 0), R.Page)
+print("ouvert", s.server_address[1] == s.server_port > 0)
+s.server_close()""")
+        self.assertIn("ouvert True", r.stdout, r.stderr)
+
     def test_page_fermee_avant_la_reponse(self):
         """La page se ferme pendant la réponse : pas d'erreur dans le journal de l'application."""
         r = self.lancer(code=f"""import rembobine as R
