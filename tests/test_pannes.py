@@ -472,6 +472,20 @@ threading.Thread(target=tourner, daemon=True).start()
 time.sleep(5)""")
         self.assertIn("b.txt", self.etat(), r.stdout + r.stderr)
 
+    def test_icone_de_l_onglet(self):
+        """Sans icône, Safari affiche le « 1 » de 127.0.0.1."""
+        r = self.lancer(code="""import rembobine as R, struct, threading, urllib.request as u, re
+s = R.Serveur(("127.0.0.1", 0), R.Page)
+threading.Thread(target=s.serve_forever, daemon=True).start()
+base = f"http://127.0.0.1:{s.server_port}"
+page = u.urlopen(base + "/", timeout=10).read().decode()
+for lien in [*re.findall('<link rel="[a-z-]*icon"[^>]* href="([^"]+)"', page), "/favicon.ico"]:
+    x = u.urlopen(base + lien, timeout=10)
+    b = x.read()
+    print(lien, x.headers["Content-Type"], b[:8] == bytes([137, 80, 78, 71, 13, 10, 26, 10]), b[-8:-4] == b"IEND", struct.unpack(">II", b[16:24]))
+s.shutdown()""")
+        self.assertEqual(r.stdout.splitlines(), [f"{x} image/png True True (128, 128)" for x in ("/icone.png", "/icone.png", "/favicon.ico")], r.stderr)
+
     def test_page_fermee_avant_la_reponse(self):
         """La page se ferme pendant la réponse : pas d'erreur dans le journal de l'application."""
         r = self.lancer(code=f"""import rembobine as R

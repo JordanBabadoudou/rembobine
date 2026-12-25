@@ -449,14 +449,14 @@ class Page(BaseHTTPRequestHandler):
         pass
 
     def repondre(self, code, corps, genre="application/json"):
-        b = corps.encode() if isinstance(corps, str) else json.dumps(tr_tout(corps), ensure_ascii=False).encode()
+        b = corps if isinstance(corps, bytes) else corps.encode() if isinstance(corps, str) else json.dumps(tr_tout(corps), ensure_ascii=False).encode()
         self.send_response(code)
-        self.send_header("Content-Type", genre + "; charset=utf-8")
+        self.send_header("Content-Type", genre if isinstance(corps, bytes) else genre + "; charset=utf-8")
         self.send_header("Content-Length", str(len(b)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Content-Security-Policy", "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; "
+        self.send_header("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; font-src data:; style-src 'unsafe-inline'; "
                          "script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'")
         try:
             self.end_headers()
@@ -500,6 +500,8 @@ class Page(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlsplit(self.path)
+        if u.path in ("/icone.png", "/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"):
+            return self.repondre(200, icone_png(), "image/png")     # sans clé : le navigateur la demande tout seul
         if u.path == "/":
             db = ouvrir()
             theme = theme_choisi(db)
@@ -521,6 +523,12 @@ HTML = r"""@@page.html@@"""
 
 
 ETAT_FENETRE = {}
+
+
+def icone_png():
+    """La première image de l'icône de l'application (128 x 128), pour l'onglet du navigateur."""
+    b = base64.b64decode(ICONE)
+    return b[16:8 + int.from_bytes(b[12:16], "big")]
 
 
 class Serveur(ThreadingHTTPServer):
