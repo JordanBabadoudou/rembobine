@@ -118,6 +118,19 @@ def reprendre_dossiers(db):
     f.unlink(missing_ok=True)
 
 
+def deplacer(a, b):
+    """Windows refuse de déplacer un fichier ouvert : on laisse aux autres le temps de le fermer."""
+    for reste in range(50, -1, -1):
+        try:
+            return os.replace(a, b)
+        except PermissionError:
+            if os.name != "nt":
+                raise
+            if not reste:
+                raise Erreur("Le journal est abîmé, mais un autre programme l'utilise encore. Ferme les autres fenêtres de Rembobine et réessaie.")
+            time.sleep(.1)
+
+
 def reparer_journal():
     """Journal abîmé ou disparu : on le met de côté et on repart de la sauvegarde de la dernière heure."""
     t = time.strftime("%Y%m%d-%H%M%S")
@@ -131,7 +144,7 @@ def reparer_journal():
     for n in ("journal.db-journal", "journal.db-wal", "journal.db-shm", "journal.db", *(() if bon else ("journal.sauve",))):
         if (DEPOT / n).exists():
             os.utime(DEPOT / n)             # compte les 30 jours à partir d'aujourd'hui
-            os.replace(DEPOT / n, DEPOT / f"{n}.abime-{t}")
+            deplacer(DEPOT / n, DEPOT / f"{n}.abime-{t}")
     if bon:
         os.replace(neuf, DEPOT / "journal.db")
         dit("⚠ Le journal était abîmé ou effacé. Rembobine repart de sa sauvegarde : la dernière heure peut manquer.")
@@ -142,7 +155,8 @@ def reparer_journal():
 def rouvrir(db):
     """Après une erreur de journal abîmé : répare, et rend une connexion neuve."""
     try:
-        db.close()
+        if db:
+            db.close()
     except sqlite3.Error:
         pass
     reparer()
@@ -172,12 +186,24 @@ def ouvrir():
     if not (DEPOT / "journal.db").exists() and any((DEPOT / "objets").glob("*/*")):
         reparer()                           # effacé par erreur : sans ça, le ménage viderait les copies
     try:
-        db = ouvrir_journal()
+        return preparer(ouvrir_journal())
     except sqlite3.DatabaseError as e:
         if not est_abime(e):
             raise
-        reparer()
-        db = ouvrir_journal()
+    reparer()
+    return preparer(ouvrir_journal())
+
+
+def preparer(db):
+    """Met à niveau un journal qu'on vient d'ouvrir. En cas d'échec, il est refermé : ouvert, Windows ne pourrait pas le remplacer."""
+    try:
+        return mettre_a_niveau(db)
+    except BaseException:
+        db.close()
+        raise
+
+
+def mettre_a_niveau(db):
     db.execute("PRAGMA secure_delete=ON")
     for table, col in (("dossiers", "dev"), ("changements", "deplace")):
         if col not in {c[1] for c in db.execute(f"PRAGMA table_info({table})")}:

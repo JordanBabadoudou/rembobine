@@ -9,6 +9,7 @@ TEXTES = {
     "Copies retrouvées": "Recovered copies",
     "mène hors du dossier choisi": "leads outside the chosen folder",
     "Une autre réparation du journal est en cours. Réessaie dans un instant.": "The journal is already being repaired. Try again in a moment.",
+    "Le journal est abîmé, mais un autre programme l'utilise encore. Ferme les autres fenêtres de Rembobine et réessaie.": "The journal is damaged, but another program is still using it. Close the other Rembobine windows and try again.",
     "⚠ Le journal était abîmé ou effacé, et il n'y avait pas de sauvegarde utilisable. Rembobine repart à neuf.": "⚠ The journal was damaged or deleted, and there was no usable backup. Rembobine starts afresh.",
     "⚠ {n} fichiers n'ont pas de copie à jour. Si l'IA les change, leur contenu actuel sera perdu :": "⚠ {n} files have no up-to-date copy. If the AI changes them, their current content will be lost:",
     "Lancer quand même ? (o/n)": "Run anyway? (y/n)",
