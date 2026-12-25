@@ -389,6 +389,7 @@ def faire_outil(db, nom, a):
 def cmd_mcp(db, a):
     global dit
     dit = lambda *x: print(tr(" ".join(map(str, x))), file=sys.stderr, flush=True)     # stdout est réservé au protocole
+    db.close()
     vivant = {"tache": None, "t": 0}
     ici = {"mod": sys.modules[__name__], "date": Path(__file__).stat().st_mtime_ns}
 
@@ -406,7 +407,14 @@ def cmd_mcp(db, a):
                 ici["date"] = t
         except Exception as e:                  # fichier en cours d'écriture : on reste sur l'ancien et on réessaie
             dit(f"Rembobine : {e}")
-        ici["mod"].choisir_langue(db)
+        try:
+            b = ouvrir()                        # rouvert à chaque fois : gardé ouvert, il empêcherait Windows de le réparer
+            try:
+                ici["mod"].choisir_langue(b)
+            finally:
+                b.close()
+        except (sqlite3.Error, Erreur, OSError) as e:
+            dit(f"Rembobine : {e}")
         return ici["mod"]
 
     def battre():                               # garde la session ouverte tant que l'IA travaille
