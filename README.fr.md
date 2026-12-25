@@ -82,6 +82,18 @@ python3 -m unittest discover tests
 
 Les tests commencent par les pannes : arrêt en pleine copie, journal abîmé, disque plein.
 
+## Publier une version
+
+1. Augmente `VERSION` dans `source/00_entete.py`, puis lance `python3 assembler.py` et les tests.
+2. Pousse sur `main` et attends que les tests passent sur Linux, macOS et Windows.
+3. Publie, avec le même numéro que `VERSION` (ici 28) :
+
+```sh
+gh release create v28 rembobine.py --target main --title "Rembobine 28" --generate-notes
+```
+
+Le bouton « Chercher » a besoin d'un nom de la forme `v28` et d'un fichier joint nommé `rembobine.py`.
+
 ## Licence
 
 MIT. Les polices intégrées, Gabarito et Figtree, sont sous SIL Open Font License : voir [licences](licences).

@@ -82,6 +82,18 @@ python3 -m unittest discover tests
 
 The tests start with failures: killed in the middle of a copy, damaged journal, full disk. The code and its comments are in French.
 
+## Publish a version
+
+1. Increase `VERSION` in `source/00_entete.py`, then run `python3 assembler.py` and the tests.
+2. Push to `main` and wait for the tests to pass on Linux, macOS and Windows.
+3. Publish, with the same number as `VERSION` (28 here):
+
+```sh
+gh release create v28 rembobine.py --target main --title "Rembobine 28" --generate-notes
+```
+
+The "Check" button needs a tag like `v28` and an attached file named `rembobine.py`.
+
 ## Licence
 
 MIT. The embedded fonts, Gabarito and Figtree, are under the SIL Open Font License: see [licences](licences).
